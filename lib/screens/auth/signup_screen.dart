@@ -1,5 +1,6 @@
 import 'dart:ui';
 import 'package:flutter/material.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:steve_flutter_project/screens/auth/login_screen.dart';
 import 'package:steve_flutter_project/screens/home/newuser_screen.dart';
 
@@ -16,6 +17,8 @@ class _SignupScreenState extends State<SignupScreen> {
   final TextEditingController _passwordController = TextEditingController();
   final TextEditingController _confirmPasswordController = TextEditingController();
 
+  bool _isLoading = false;
+
   @override
   void dispose() {
     _nameController.dispose();
@@ -25,9 +28,9 @@ class _SignupScreenState extends State<SignupScreen> {
     super.dispose();
   }
 
-  void _handleSignup() {
-    final name = _nameController.text;
-    final email = _emailController.text;
+  Future<void> _handleSignup() async {
+    final name = _nameController.text.trim();
+    final email = _emailController.text.trim();
     final password = _passwordController.text;
     final confirmPassword = _confirmPasswordController.text;
 
@@ -38,13 +41,36 @@ class _SignupScreenState extends State<SignupScreen> {
       return;
     }
 
-    // Actual signup logic goes here later (Supabase)
-    print('Name: $name, Email: $email, Password: $password');
+    setState(() => _isLoading = true);
 
-    Navigator.pushReplacement(
-      context,
-      MaterialPageRoute(builder: (context) => const NewUserScreen()),
-    );
+    try {
+      final response = await Supabase.instance.client.auth.signUp(
+        email: email,
+        password: password,
+        data: {'name': name},
+      );
+
+      if (!mounted) return;
+
+      if (response.user != null) {
+        Navigator.pushReplacement(
+          context,
+          MaterialPageRoute(builder: (context) => const NewUserScreen()),
+        );
+      }
+    } on AuthException catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(e.message)),
+      );
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Something went wrong. Please try again.')),
+      );
+    } finally {
+      if (mounted) setState(() => _isLoading = false);
+    }
   }
 
   @override
@@ -70,7 +96,6 @@ class _SignupScreenState extends State<SignupScreen> {
               children: [
                 const SizedBox(height: 8),
 
-                // Glass back button
                 ClipRRect(
                   borderRadius: BorderRadius.circular(30),
                   child: BackdropFilter(
@@ -159,7 +184,7 @@ class _SignupScreenState extends State<SignupScreen> {
                 const SizedBox(height: 24),
 
                 ElevatedButton(
-                  onPressed: _handleSignup,
+                  onPressed: _isLoading ? null : _handleSignup,
                   style: ElevatedButton.styleFrom(
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(30.0),
@@ -168,7 +193,16 @@ class _SignupScreenState extends State<SignupScreen> {
                     backgroundColor: maroon,
                     foregroundColor: Colors.white,
                   ),
-                  child: const Text('Create Account'),
+                  child: _isLoading
+                      ? const SizedBox(
+                          height: 20,
+                          width: 20,
+                          child: CircularProgressIndicator(
+                            color: Colors.white,
+                            strokeWidth: 2,
+                          ),
+                        )
+                      : const Text('Create Account'),
                 ),
                 const SizedBox(height: 16),
 
@@ -207,7 +241,7 @@ class _SignupScreenState extends State<SignupScreen> {
                   children: [
                     ElevatedButton.icon(
                       onPressed: () {
-                        // Apple Signup Logic Here
+                        // Apple Signup — built in step 4
                       },
                       icon: const Icon(Icons.apple),
                       label: const Text('Apple'),
@@ -219,7 +253,7 @@ class _SignupScreenState extends State<SignupScreen> {
                     const SizedBox(width: 12),
                     ElevatedButton.icon(
                       onPressed: () {
-                        // Google Signup Logic Here
+                        // Google Signup — built in step 4
                       },
                       icon: const Icon(Icons.g_mobiledata),
                       label: const Text('Google'),
