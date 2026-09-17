@@ -1,8 +1,16 @@
+import 'dart:io';
 import 'dart:ui';
 import 'package:flutter/material.dart';
+import 'package:image_picker/image_picker.dart';
 import 'package:steve_flutter_project/screens/welcome/welcome_screen.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:steve_flutter_project/theme/app_colors.dart';
 import 'package:steve_flutter_project/widgets/home_bottom_nav.dart';
+import 'package:steve_flutter_project/widgets/partner_avatar_card.dart';
+import 'package:steve_flutter_project/widgets/avatar_picker_sheet.dart';
+import 'package:steve_flutter_project/widgets/distance_pill.dart';
+import 'package:steve_flutter_project/widgets/category_selector.dart';
+import 'package:steve_flutter_project/widgets/event_list_item.dart';
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
@@ -14,6 +22,8 @@ class HomeScreen extends StatefulWidget {
 class _HomeScreenState extends State<HomeScreen> {
   String _partnerName = '...';
   int _selectedTabIndex = 0;
+  int _selectedCategory = 0;
+  File? _partnerPhoto;
 
   @override
   void initState() {
@@ -24,9 +34,7 @@ class _HomeScreenState extends State<HomeScreen> {
   Future<void> _loadPartnerName() async {
     try {
       final result = await Supabase.instance.client.rpc('get_partner_name');
-
       if (!mounted) return;
-
       setState(() {
         _partnerName = (result as String?) ?? 'Partner';
       });
@@ -38,11 +46,8 @@ class _HomeScreenState extends State<HomeScreen> {
 
   @override
   Widget build(BuildContext context) {
-    const cream = Color(0xFFFDF0EC);
-    const maroon = Color(0xFF6B2C3E);
-
     return Scaffold(
-      backgroundColor: cream,
+      backgroundColor: AppColors.background,
       body: SafeArea(
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 20.0),
@@ -61,12 +66,12 @@ class _HomeScreenState extends State<HomeScreen> {
                         width: 44,
                         height: 44,
                         decoration: BoxDecoration(
-                          color: Colors.white.withOpacity(0.3),
+                          color: AppColors.glassFill,
                           shape: BoxShape.circle,
-                          border: Border.all(color: Colors.white.withOpacity(0.5)),
+                          border: Border.all(color: AppColors.glassBorder),
                         ),
                         child: IconButton(
-                          icon: const Icon(Icons.settings, color: maroon, size: 20),
+                          icon: const Icon(Icons.settings, color: AppColors.textPrimary, size: 20),
                           onPressed: () async {
                             await Supabase.instance.client.auth.signOut();
                             if (!context.mounted) return;
@@ -88,7 +93,7 @@ class _HomeScreenState extends State<HomeScreen> {
                       style: const TextStyle(
                         fontSize: 18,
                         fontWeight: FontWeight.bold,
-                        color: maroon,
+                        color: AppColors.textPrimary,
                       ),
                     ),
                   ),
@@ -101,12 +106,12 @@ class _HomeScreenState extends State<HomeScreen> {
                         width: 44,
                         height: 44,
                         decoration: BoxDecoration(
-                          color: Colors.white.withOpacity(0.3),
+                          color: AppColors.glassFill,
                           shape: BoxShape.circle,
-                          border: Border.all(color: Colors.white.withOpacity(0.5)),
+                          border: Border.all(color: AppColors.glassBorder),
                         ),
                         child: IconButton(
-                          icon: const Icon(Icons.notifications_none, color: maroon, size: 20),
+                          icon: const Icon(Icons.notifications_none, color: AppColors.textPrimary, size: 20),
                           onPressed: () {
                             // Notifications — built later
                           },
@@ -117,30 +122,79 @@ class _HomeScreenState extends State<HomeScreen> {
                 ],
               ),
 
-              const SizedBox(height: 40),
+              const SizedBox(height: 24),
 
-              const Expanded(
-                child: Center(
-                  child: Text(
-                    'Home content goes here',
-                    style: TextStyle(color: maroon, fontSize: 14),
-                  ),
+              Expanded(
+                child: Stack(
+                  children: [
+                    Column(
+                      children: [
+                        PartnerAvatarCard(
+                          imageFile: _partnerPhoto,
+                          onTap: () async {
+                            final picked = await showAvatarPickerSheet(context);
+                            if (picked != null) {
+                              setState(() => _partnerPhoto = File(picked.path));
+                            }
+                          },
+                        ),
+                        const SizedBox(height: 16),
+                        const DistancePill(),
+                        const SizedBox(height: 24),
+                        CategorySelector(
+                          month: 'September',
+                          selectedIndex: _selectedCategory,
+                          onCategorySelected: (index) {
+                            setState(() => _selectedCategory = index);
+                          },
+                        ),
+                        Expanded(
+                          child: ListView(
+                            padding: const EdgeInsets.only(top: 16, bottom: 90),
+                            children: const [
+                              EventListItem(
+                                icon: Icons.favorite,
+                                title: 'Wedding',
+                                subtitle: 'Going to my cousins',
+                                dateLine1: 'Sept 12th',
+                                dateLine2: 'Saturday',
+                              ),
+                              EventListItem(
+                                icon: Icons.wine_bar,
+                                title: 'Date night',
+                                subtitle: 'Going to movies in the park',
+                                dateLine1: 'Sept 15th',
+                                dateLine2: 'Tuesday',
+                              ),
+                              EventListItem(
+                                icon: Icons.wine_bar,
+                                title: 'Family BBQ',
+                                subtitle: 'Granny House @1pm',
+                                dateLine1: 'Sept 25th',
+                                dateLine2: 'Thursday',
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+                    Positioned(
+                      left: 0,
+                      right: 0,
+                      bottom: 12,
+                      child: HomeBottomNav(
+                        selectedIndex: _selectedTabIndex,
+                        onTabSelected: (index) {
+                          setState(() => _selectedTabIndex = index);
+                        },
+                        onCameraTap: () {
+                          // Camera logic comes later
+                        },
+                      ),
+                    ),
+                  ],
                 ),
               ),
-
-              const SizedBox(height: 12),
-
-              HomeBottomNav(
-                selectedIndex: _selectedTabIndex,
-                onTabSelected: (index) {
-                  setState(() => _selectedTabIndex = index);
-                },
-                onCameraTap: () {
-                  // Camera logic comes later
-                },
-              ),
-
-              const SizedBox(height: 12),
             ],
           ),
         ),

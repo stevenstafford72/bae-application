@@ -1,4 +1,6 @@
+import 'dart:ui';
 import 'package:flutter/material.dart';
+import 'package:steve_flutter_project/theme/app_colors.dart';
 
 class HomeBottomNav extends StatelessWidget {
   final int selectedIndex;
@@ -12,82 +14,92 @@ class HomeBottomNav extends StatelessWidget {
     required this.onCameraTap,
   });
 
+  static const List<IconData> _icons = [
+    Icons.home_rounded,
+    Icons.favorite_border_rounded,
+    Icons.message_outlined,
+  ];
+
   @override
   Widget build(BuildContext context) {
-    const maroon = Color(0xFF6B2C3E);
-
     return Row(
       children: [
         Expanded(
-          child: Container(
-            height: 64,
-            decoration: BoxDecoration(
-              color: Colors.white,
-              borderRadius: BorderRadius.circular(32),
-              boxShadow: [
-                BoxShadow(
-                  color: Colors.black.withOpacity(0.06),
-                  blurRadius: 12,
-                  offset: const Offset(0, 4),
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(32),
+            child: BackdropFilter(
+              filter: ImageFilter.blur(sigmaX: 20, sigmaY: 20),
+              child: Container(
+                height: 64,
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(32),
+                  color: Colors.transparent,
+                  border: Border.all(color: AppColors.glassBorder),
                 ),
-              ],
-            ),
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-              children: [
-                _buildTab(icon: Icons.home_rounded, label: 'Home', index: 0),
-                _buildTab(icon: Icons.circle, label: 'Live', index: 1),
-                _buildTab(icon: Icons.play_arrow_rounded, label: 'Message', index: 2),
-              ],
+                child: Stack(
+                  children: [
+                    AnimatedAlign(
+                      duration: const Duration(milliseconds: 320),
+                      curve: Curves.easeOutCubic,
+                      alignment: Alignment(-1 + selectedIndex.toDouble(), 0),
+                      child: FractionallySizedBox(
+                        widthFactor: 1 / _icons.length,
+                        child: Container(
+                          margin: const EdgeInsets.all(6),
+                          decoration: BoxDecoration(
+                            color: AppColors.glassHighlight,
+                            borderRadius: BorderRadius.circular(26),
+                            border: Border.all(color: AppColors.glassBorder),
+                          ),
+                        ),
+                      ),
+                    ),
+                    Row(
+                      children: List.generate(_icons.length, (index) {
+                        final isSelected = selectedIndex == index;
+                        return Expanded(
+                          child: GestureDetector(
+                            onTap: () => onTabSelected(index),
+                            behavior: HitTestBehavior.opaque,
+                            child: SizedBox(
+                              height: 64,
+                              child: Icon(
+                                _icons[index],
+                                size: 24,
+                                color: isSelected ? AppColors.textPrimary : AppColors.textSecondary,
+                              ),
+                            ),
+                          ),
+                        );
+                      }),
+                    ),
+                  ],
+                ),
+              ),
             ),
           ),
         ),
         const SizedBox(width: 12),
-        GestureDetector(
-          onTap: onCameraTap,
-          child: Container(
-            width: 64,
-            height: 64,
-            decoration: BoxDecoration(
-              color: Colors.white,
-              shape: BoxShape.circle,
-              boxShadow: [
-                BoxShadow(
-                  color: Colors.black.withOpacity(0.06),
-                  blurRadius: 12,
-                  offset: const Offset(0, 4),
+        ClipRRect(
+          borderRadius: BorderRadius.circular(32),
+          child: BackdropFilter(
+            filter: ImageFilter.blur(sigmaX: 20, sigmaY: 20),
+            child: GestureDetector(
+              onTap: onCameraTap,
+              child: Container(
+                width: 64,
+                height: 64,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: Colors.transparent,
+                  border: Border.all(color: AppColors.glassBorder),
                 ),
-              ],
+                child: const Icon(Icons.camera_alt_outlined, color: AppColors.textPrimary, size: 26),
+              ),
             ),
-            child: const Icon(Icons.camera_alt_outlined, color: maroon, size: 26),
           ),
         ),
       ],
-    );
-  }
-
-  Widget _buildTab({required IconData icon, required String label, required int index}) {
-    const maroon = Color(0xFF6B2C3E);
-    final isSelected = selectedIndex == index;
-
-    return GestureDetector(
-      onTap: () => onTabSelected(index),
-      behavior: HitTestBehavior.opaque,
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          Icon(icon, size: 22, color: isSelected ? Colors.blue : maroon.withOpacity(0.4)),
-          const SizedBox(height: 2),
-          Text(
-            label,
-            style: TextStyle(
-              fontSize: 11,
-              fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
-              color: isSelected ? Colors.blue : maroon.withOpacity(0.5),
-            ),
-          ),
-        ],
-      ),
     );
   }
 }
