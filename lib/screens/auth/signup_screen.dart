@@ -1,8 +1,10 @@
 import 'dart:ui';
 import 'package:flutter/material.dart';
-import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:steve_flutter_project/screens/auth/login_screen.dart';
+import 'package:steve_flutter_project/screens/home/home_screen.dart';
 import 'package:steve_flutter_project/screens/home/newuser_screen.dart';
+import 'package:steve_flutter_project/services/pairing_service.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 
 class SignupScreen extends StatefulWidget {
   const SignupScreen({super.key});
@@ -53,9 +55,14 @@ class _SignupScreenState extends State<SignupScreen> {
       if (!mounted) return;
 
       if (response.user != null) {
+        final paired = await PairingService.isPaired();
+        if (!mounted) return;
+
         Navigator.pushReplacement(
           context,
-          MaterialPageRoute(builder: (context) => const NewUserScreen()),
+          MaterialPageRoute(
+            builder: (context) => paired ? const HomeScreen() : const NewUserScreen(),
+          ),
         );
       }
     } on AuthException catch (e) {
@@ -225,44 +232,6 @@ class _SignupScreenState extends State<SignupScreen> {
                       ),
                     ),
                   ),
-                ),
-                const SizedBox(height: 20),
-
-                Center(
-                  child: Text(
-                    'Or sign up with',
-                    style: TextStyle(fontSize: 12, color: maroon.withOpacity(0.7)),
-                  ),
-                ),
-                const SizedBox(height: 12),
-
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    ElevatedButton.icon(
-                      onPressed: () {
-                        // Apple Signup — built in step 4
-                      },
-                      icon: const Icon(Icons.apple),
-                      label: const Text('Apple'),
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: Colors.black,
-                        foregroundColor: Colors.white,
-                      ),
-                    ),
-                    const SizedBox(width: 12),
-                    ElevatedButton.icon(
-                      onPressed: () {
-                        // Google Signup — built in step 4
-                      },
-                      icon: const Icon(Icons.g_mobiledata),
-                      label: const Text('Google'),
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: Colors.white,
-                        foregroundColor: Colors.black,
-                      ),
-                    ),
-                  ],
                 ),
                 const SizedBox(height: 100),
               ],
