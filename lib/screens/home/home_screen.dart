@@ -1,16 +1,23 @@
 import 'dart:io';
 import 'dart:ui';
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
+import 'package:url_launcher/url_launcher.dart';
 import 'package:steve_flutter_project/screens/welcome/welcome_screen.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:steve_flutter_project/theme/app_colors.dart';
 import 'package:steve_flutter_project/widgets/home_bottom_nav.dart';
 import 'package:steve_flutter_project/widgets/partner_avatar_card.dart';
 import 'package:steve_flutter_project/widgets/avatar_picker_sheet.dart';
-import 'package:steve_flutter_project/widgets/distance_pill.dart';
+import 'package:steve_flutter_project/widgets/location_card.dart';
 import 'package:steve_flutter_project/widgets/category_selector.dart';
 import 'package:steve_flutter_project/widgets/event_list_item.dart';
+import 'package:steve_flutter_project/services/messaging_service.dart';
+import 'package:steve_flutter_project/services/native_messaging_service.dart';
+import 'package:steve_flutter_project/services/location_service.dart';
+import 'package:steve_flutter_project/services/avatar_service.dart';
+import 'package:steve_flutter_project/widgets/partner_phone_sheet.dart';
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
@@ -24,11 +31,22 @@ class _HomeScreenState extends State<HomeScreen> {
   int _selectedTabIndex = 0;
   int _selectedCategory = 0;
   File? _partnerPhoto;
+  String? _partnerPhotoUrl;
+  bool _isMessageLoading = false;
+  LocationStatus? _locationStatus;
 
   @override
   void initState() {
     super.initState();
     _loadPartnerName();
+    _loadLocationStatus();
+    _loadAvatarUrl();
+  }
+
+  @override
+  void dispose() {
+    LocationService.stopPeriodicUpdates();
+    super.dispose();
   }
 
   Future<void> _loadPartnerName() async {
@@ -41,6 +59,111 @@ class _HomeScreenState extends State<HomeScreen> {
     } catch (e) {
       if (!mounted) return;
       setState(() => _partnerName = 'Partner');
+    }
+  }
+
+  Future<void> _loadAvatarUrl() async {
+    try {
+      final url = await AvatarService.getMyAvatarUrl();
+      if (!mounted) return;
+      setState(() => _partnerPhotoUrl = url);
+    } catch (_) {
+      // No avatar saved yet — fine, the circle just shows the placeholder icon
+    }
+  }
+
+  Future<void> _loadLocationStatus() async {
+    try {
+      await LocationService.ensureFreshLocation();
+      final status = await LocationService.getStatus();
+      if (!mounted) return;
+      setState(() => _locationStatus = status);
+    } catch (_) {
+      // Leave _locationStatus null — the card just shows the share prompt
+    }
+  }
+
+  Future<void> _handleShareLocationTap() async {
+    final success = await LocationService.requestPermissionAndEnable();
+    if (!mounted) return;
+    if (success) {
+      await _loadLocationStatus();
+    } else {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Location permission is needed to share your location')),
+      );
+    }
+  }
+
+  Future<void> _handleNavigateTap() async {
+    final lat = _locationStatus?.partnerLat;
+    final lng = _locationStatus?.partnerLng;
+    if (lat == null || lng == null) return;
+
+    final uri = Uri.parse('https://maps.apple.com/?daddr=$lat,$lng&dirflg=d');
+    await launchUrl(uri);
+  }
+
+  Future<void> _handleAvatarTap() async {
+    final picked = await showAvatarPickerSheet(context);
+    if (picked == null) return;
+
+    final file = File(picked.path);
+    setState(() => _partnerPhoto = file);
+
+    try {
+      final url = await AvatarService.uploadAndSaveAvatar(file);
+      if (!mounted) return;
+      setState(() => _partnerPhotoUrl = url);
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Could not save photo. Please try again.')),
+      );
+    }
+  }
+
+  Future<void> _handleMessageTap() async {
+    setState(() => _isMessageLoading = true);
+    try {
+      final phone = await MessagingService.getPartnerPhoneNumber();
+      if (!mounted) return;
+
+      if (phone == null || phone.isEmpty) {
+        final entered = await showPartnerPhoneSheet(context);
+        if (entered != null && entered.isNotEmpty) {
+          await MessagingService.savePartnerPhoneNumber(entered);
+          await _launchMessaging(entered);
+        }
+      } else {
+        await _launchMessaging(phone);
+      }
+    } finally {
+      if (mounted) setState(() => _isMessageLoading = false);
+    }
+  }
+
+  Future<void> _launchMessaging(String phone) async {
+    if (!kIsWeb && Platform.isIOS) {
+      final result = await NativeMessagingService.showMessageCompose(recipient: phone);
+      if (result.startsWith('error') || result == 'failed') {
+        await _launchSms(phone);
+      }
+    } else {
+      await _launchSms(phone);
+    }
+  }
+
+  Future<void> _launchSms(String phone) async {
+    final uri = Uri(scheme: 'sms', path: phone);
+    try {
+      final launched = await launchUrl(uri);
+      if (!launched) throw 'Could not launch Messages';
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Could not open Messages app')),
+      );
     }
   }
 
@@ -131,15 +254,18 @@ class _HomeScreenState extends State<HomeScreen> {
                       children: [
                         PartnerAvatarCard(
                           imageFile: _partnerPhoto,
-                          onTap: () async {
-                            final picked = await showAvatarPickerSheet(context);
-                            if (picked != null) {
-                              setState(() => _partnerPhoto = File(picked.path));
-                            }
-                          },
+                          imageUrl: _partnerPhotoUrl,
+                          batteryPercent: _locationStatus?.partnerBattery,
+                          onTap: _handleAvatarTap,
                         ),
                         const SizedBox(height: 16),
-                        const DistancePill(),
+                        LocationCard(
+                          mySharing: _locationStatus?.mySharing ?? false,
+                          partnerSharing: _locationStatus?.partnerSharing ?? false,
+                          distanceMiles: _locationStatus?.distanceMiles,
+                          onShareTap: _handleShareLocationTap,
+                          onNavigateTap: _handleNavigateTap,
+                        ),
                         const SizedBox(height: 24),
                         CategorySelector(
                           month: 'September',
@@ -148,6 +274,7 @@ class _HomeScreenState extends State<HomeScreen> {
                             setState(() => _selectedCategory = index);
                           },
                         ),
+                        Divider(color: AppColors.glassBorder, height: 1, thickness: 1),
                         Expanded(
                           child: ListView(
                             padding: const EdgeInsets.only(top: 16, bottom: 90),
@@ -184,8 +311,13 @@ class _HomeScreenState extends State<HomeScreen> {
                       bottom: 12,
                       child: HomeBottomNav(
                         selectedIndex: _selectedTabIndex,
+                        isMessageLoading: _isMessageLoading,
                         onTabSelected: (index) {
-                          setState(() => _selectedTabIndex = index);
+                          if (index == 2) {
+                            _handleMessageTap();
+                          } else {
+                            setState(() => _selectedTabIndex = index);
+                          }
                         },
                         onCameraTap: () {
                           // Camera logic comes later
