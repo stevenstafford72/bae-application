@@ -7,6 +7,7 @@ class HomeBottomNav extends StatefulWidget {
   final void Function(int) onTabSelected;
   final VoidCallback onCameraTap;
   final bool isMessageLoading;
+  final bool isPlannerActive;
 
   const HomeBottomNav({
     super.key,
@@ -14,6 +15,7 @@ class HomeBottomNav extends StatefulWidget {
     required this.onTabSelected,
     required this.onCameraTap,
     this.isMessageLoading = false,
+    this.isPlannerActive = false,
   });
 
   @override
@@ -148,7 +150,11 @@ class _HomeBottomNavState extends State<HomeBottomNav> with SingleTickerProvider
                   color: Colors.transparent,
                   border: Border.all(color: AppColors.glassBorder),
                 ),
-                child: const Icon(Icons.camera_alt_outlined, color: AppColors.textPrimary, size: 26),
+                child: Icon(
+                  widget.isPlannerActive ? Icons.add : Icons.camera_alt_outlined,
+                  color: AppColors.textPrimary,
+                  size: 26,
+                ),
               ),
             ),
           ),

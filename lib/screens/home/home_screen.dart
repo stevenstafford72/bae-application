@@ -5,18 +5,25 @@ import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:steve_flutter_project/screens/welcome/welcome_screen.dart';
+import 'package:steve_flutter_project/screens/planner/planner_screen.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:steve_flutter_project/theme/app_colors.dart';
+import 'package:steve_flutter_project/utils/date_labels.dart';
 import 'package:steve_flutter_project/widgets/home_bottom_nav.dart';
 import 'package:steve_flutter_project/widgets/partner_avatar_card.dart';
 import 'package:steve_flutter_project/widgets/avatar_picker_sheet.dart';
 import 'package:steve_flutter_project/widgets/location_card.dart';
 import 'package:steve_flutter_project/widgets/category_selector.dart';
-import 'package:steve_flutter_project/widgets/event_list_item.dart';
+import 'package:steve_flutter_project/widgets/item_card.dart';
+import 'package:steve_flutter_project/widgets/today_event_tile.dart';
+import 'package:steve_flutter_project/widgets/add_item_sheet.dart';
+import 'package:steve_flutter_project/widgets/dismissible_item_wrapper.dart';
+import 'package:steve_flutter_project/widgets/reminder_list_toggle.dart';
 import 'package:steve_flutter_project/services/messaging_service.dart';
 import 'package:steve_flutter_project/services/native_messaging_service.dart';
 import 'package:steve_flutter_project/services/location_service.dart';
 import 'package:steve_flutter_project/services/avatar_service.dart';
+import 'package:steve_flutter_project/services/shared_items_service.dart';
 import 'package:steve_flutter_project/widgets/partner_phone_sheet.dart';
 
 class HomeScreen extends StatefulWidget {
@@ -27,20 +34,30 @@ class HomeScreen extends StatefulWidget {
 }
 
 class _HomeScreenState extends State<HomeScreen> {
+  static const List<String> _categoryTypes = ['event', 'date', 'reminder'];
+
   String _partnerName = '...';
+  String? _myId;
+  String? _partnerId;
+  bool _viewingMyReminders = true;
   int _selectedTabIndex = 0;
   int _selectedCategory = 0;
   File? _partnerPhoto;
   String? _partnerPhotoUrl;
   bool _isMessageLoading = false;
   LocationStatus? _locationStatus;
+  List<SharedItem> _items = [];
+  bool _isLoadingItems = false;
 
   @override
   void initState() {
     super.initState();
+    _myId = Supabase.instance.client.auth.currentUser?.id;
     _loadPartnerName();
+    _loadPartnerId();
     _loadLocationStatus();
     _loadAvatarUrl();
+    _loadItems();
   }
 
   @override
@@ -62,14 +79,20 @@ class _HomeScreenState extends State<HomeScreen> {
     }
   }
 
+  Future<void> _loadPartnerId() async {
+    try {
+      final info = await SharedItemsService.getPartnerInfo();
+      if (!mounted) return;
+      setState(() => _partnerId = info?.id);
+    } catch (_) {}
+  }
+
   Future<void> _loadAvatarUrl() async {
     try {
       final url = await AvatarService.getMyAvatarUrl();
       if (!mounted) return;
       setState(() => _partnerPhotoUrl = url);
-    } catch (_) {
-      // No avatar saved yet — fine, the circle just shows the placeholder icon
-    }
+    } catch (_) {}
   }
 
   Future<void> _loadLocationStatus() async {
@@ -78,9 +101,52 @@ class _HomeScreenState extends State<HomeScreen> {
       final status = await LocationService.getStatus();
       if (!mounted) return;
       setState(() => _locationStatus = status);
+    } catch (_) {}
+  }
+
+  Future<void> _loadItems() async {
+    setState(() => _isLoadingItems = true);
+    try {
+      final items = await SharedItemsService.getItems(_categoryTypes[_selectedCategory]);
+      if (!mounted) return;
+      setState(() => _items = items);
     } catch (_) {
-      // Leave _locationStatus null — the card just shows the share prompt
+      if (!mounted) return;
+      setState(() => _items = []);
+    } finally {
+      if (mounted) setState(() => _isLoadingItems = false);
     }
+  }
+
+  List<SharedItem> get _displayItems {
+    final type = _categoryTypes[_selectedCategory];
+
+    if (type == 'reminder') {
+      final targetId = _viewingMyReminders ? _myId : _partnerId;
+      return _items.where((i) => i.assignedTo == targetId).toList();
+    }
+
+    if (type != 'event') return _items;
+
+    final now = DateTime.now();
+    return _items.where((i) {
+      final d = i.itemDate;
+      return d != null && d.year == now.year && d.month == now.month && d.day == now.day;
+    }).toList();
+  }
+
+  Future<void> _openAddOrEditSheet({SharedItem? existingItem}) async {
+    final type = _categoryTypes[_selectedCategory];
+    final saved = await showAddItemSheet(
+      context,
+      type,
+      existingItem: existingItem,
+      currentUserId: _myId,
+      partnerId: _partnerId,
+      partnerName: _partnerName,
+      defaultAssignedTo: type == 'reminder' ? (_viewingMyReminders ? _myId : _partnerId) : null,
+    );
+    if (saved == true) _loadItems();
   }
 
   Future<void> _handleShareLocationTap() async {
@@ -99,7 +165,6 @@ class _HomeScreenState extends State<HomeScreen> {
     final lat = _locationStatus?.partnerLat;
     final lng = _locationStatus?.partnerLng;
     if (lat == null || lng == null) return;
-
     final uri = Uri.parse('https://maps.apple.com/?daddr=$lat,$lng&dirflg=d');
     await launchUrl(uri);
   }
@@ -107,10 +172,8 @@ class _HomeScreenState extends State<HomeScreen> {
   Future<void> _handleAvatarTap() async {
     final picked = await showAvatarPickerSheet(context);
     if (picked == null) return;
-
     final file = File(picked.path);
     setState(() => _partnerPhoto = file);
-
     try {
       final url = await AvatarService.uploadAndSaveAvatar(file);
       if (!mounted) return;
@@ -128,7 +191,6 @@ class _HomeScreenState extends State<HomeScreen> {
     try {
       final phone = await MessagingService.getPartnerPhoneNumber();
       if (!mounted) return;
-
       if (phone == null || phone.isEmpty) {
         final entered = await showPartnerPhoneSheet(context);
         if (entered != null && entered.isNotEmpty) {
@@ -169,6 +231,9 @@ class _HomeScreenState extends State<HomeScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final isEventsTab = _categoryTypes[_selectedCategory] == 'event';
+    final isReminderTab = _categoryTypes[_selectedCategory] == 'reminder';
+
     return Scaffold(
       backgroundColor: AppColors.background,
       body: SafeArea(
@@ -208,19 +273,13 @@ class _HomeScreenState extends State<HomeScreen> {
                       ),
                     ),
                   ),
-
                   Expanded(
                     child: Text(
                       _partnerName,
                       textAlign: TextAlign.center,
-                      style: const TextStyle(
-                        fontSize: 18,
-                        fontWeight: FontWeight.bold,
-                        color: AppColors.textPrimary,
-                      ),
+                      style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: AppColors.textPrimary),
                     ),
                   ),
-
                   ClipRRect(
                     borderRadius: BorderRadius.circular(30),
                     child: BackdropFilter(
@@ -235,9 +294,7 @@ class _HomeScreenState extends State<HomeScreen> {
                         ),
                         child: IconButton(
                           icon: const Icon(Icons.notifications_none, color: AppColors.textPrimary, size: 20),
-                          onPressed: () {
-                            // Notifications — built later
-                          },
+                          onPressed: () {},
                         ),
                       ),
                     ),
@@ -250,61 +307,131 @@ class _HomeScreenState extends State<HomeScreen> {
               Expanded(
                 child: Stack(
                   children: [
-                    Column(
+                    IndexedStack(
+                      index: _selectedTabIndex,
                       children: [
-                        PartnerAvatarCard(
-                          imageFile: _partnerPhoto,
-                          imageUrl: _partnerPhotoUrl,
-                          batteryPercent: _locationStatus?.partnerBattery,
-                          onTap: _handleAvatarTap,
-                        ),
-                        const SizedBox(height: 16),
-                        LocationCard(
-                          mySharing: _locationStatus?.mySharing ?? false,
-                          partnerSharing: _locationStatus?.partnerSharing ?? false,
-                          distanceMiles: _locationStatus?.distanceMiles,
-                          onShareTap: _handleShareLocationTap,
-                          onNavigateTap: _handleNavigateTap,
-                        ),
-                        const SizedBox(height: 24),
-                        CategorySelector(
-                          month: 'September',
-                          selectedIndex: _selectedCategory,
-                          onCategorySelected: (index) {
-                            setState(() => _selectedCategory = index);
-                          },
-                        ),
-                        Divider(color: AppColors.glassBorder, height: 1, thickness: 1),
-                        Expanded(
-                          child: ListView(
-                            padding: const EdgeInsets.only(top: 16, bottom: 90),
-                            children: const [
-                              EventListItem(
-                                icon: Icons.favorite,
-                                title: 'Wedding',
-                                subtitle: 'Going to my cousins',
-                                dateLine1: 'Sept 12th',
-                                dateLine2: 'Saturday',
+                        Column(
+                          children: [
+                            PartnerAvatarCard(
+                              imageFile: _partnerPhoto,
+                              imageUrl: _partnerPhotoUrl,
+                              batteryPercent: _locationStatus?.partnerBattery,
+                              onTap: _handleAvatarTap,
+                            ),
+                            const SizedBox(height: 16),
+                            LocationCard(
+                              mySharing: _locationStatus?.mySharing ?? false,
+                              partnerSharing: _locationStatus?.partnerSharing ?? false,
+                              distanceMiles: _locationStatus?.distanceMiles,
+                              onShareTap: _handleShareLocationTap,
+                              onNavigateTap: _handleNavigateTap,
+                            ),
+                            const SizedBox(height: 24),
+                            CategorySelector(
+                              month: 'September',
+                              selectedIndex: _selectedCategory,
+                              onCategorySelected: (index) {
+                                setState(() => _selectedCategory = index);
+                                _loadItems();
+                              },
+                            ),
+                            const SizedBox(height: 14),
+                            if (isEventsTab)
+                              Padding(
+                                padding: const EdgeInsets.only(bottom: 10),
+                                child: Text(
+                                  'Today, ${formatFullDate(DateTime.now())}',
+                                  style: TextStyle(
+                                    color: AppColors.textSecondary,
+                                    fontSize: 13,
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                                ),
                               ),
-                              EventListItem(
-                                icon: Icons.wine_bar,
-                                title: 'Date night',
-                                subtitle: 'Going to movies in the park',
-                                dateLine1: 'Sept 15th',
-                                dateLine2: 'Tuesday',
+                            if (isReminderTab && _partnerId != null)
+                              Padding(
+                                padding: const EdgeInsets.only(bottom: 10),
+                                child: ReminderListToggle(
+                                  viewingMine: _viewingMyReminders,
+                                  partnerName: _partnerName,
+                                  onToggle: () => setState(() => _viewingMyReminders = !_viewingMyReminders),
+                                ),
                               ),
-                              EventListItem(
-                                icon: Icons.wine_bar,
-                                title: 'Family BBQ',
-                                subtitle: 'Granny House @1pm',
-                                dateLine1: 'Sept 25th',
-                                dateLine2: 'Thursday',
-                              ),
-                            ],
-                          ),
+                            Expanded(
+                              child: _isLoadingItems
+                                  ? const Center(child: CircularProgressIndicator())
+                                  : _displayItems.isEmpty
+                                      ? Center(
+                                          child: Text(
+                                            isEventsTab ? 'No events today' : 'Nothing here yet',
+                                            style: TextStyle(color: AppColors.textSecondary),
+                                          ),
+                                        )
+                                      : ListView(
+                                          padding: const EdgeInsets.only(bottom: 90),
+                                          children: _displayItems.map((item) {
+                                            if (isEventsTab) {
+                                              return DismissibleItemWrapper(
+                                                itemId: item.id,
+                                                onDelete: () async {
+                                                  await SharedItemsService.deleteItem(item.id);
+                                                  _loadItems();
+                                                },
+                                                child: TodayEventTile(
+                                                  item: item,
+                                                  onTap: () => _openAddOrEditSheet(existingItem: item),
+                                                ),
+                                              );
+                                            }
+                                            final type = _categoryTypes[_selectedCategory];
+                                            return ItemCard(
+                                              item: item,
+                                              type: type,
+                                              onTap: type != 'reminder'
+                                                  ? () => _openAddOrEditSheet(existingItem: item)
+                                                  : null,
+                                              onToggleDone: type == 'reminder'
+                                                  ? () async {
+                                                      await SharedItemsService.toggleReminderDone(item.id);
+                                                      _loadItems();
+                                                    }
+                                                  : null,
+                                            );
+                                          }).toList(),
+                                        ),
+                            ),
+                          ],
                         ),
+
+                        PlannerPanel(onClose: () => setState(() => _selectedTabIndex = 0)),
                       ],
                     ),
+
+                    if (_selectedTabIndex == 0)
+                      Positioned(
+                        right: 4,
+                        bottom: 100,
+                        child: GestureDetector(
+                          onTap: () => _openAddOrEditSheet(),
+                          child: Container(
+                            width: 48,
+                            height: 48,
+                            decoration: BoxDecoration(
+                              color: AppColors.buttonBackground,
+                              shape: BoxShape.circle,
+                              boxShadow: [
+                                BoxShadow(
+                                  color: Colors.black.withOpacity(0.15),
+                                  blurRadius: 8,
+                                  offset: const Offset(0, 3),
+                                ),
+                              ],
+                            ),
+                            child: Icon(Icons.add, color: AppColors.buttonText, size: 26),
+                          ),
+                        ),
+                      ),
+
                     Positioned(
                       left: 0,
                       right: 0,
@@ -312,6 +439,7 @@ class _HomeScreenState extends State<HomeScreen> {
                       child: HomeBottomNav(
                         selectedIndex: _selectedTabIndex,
                         isMessageLoading: _isMessageLoading,
+                        isPlannerActive: _selectedTabIndex == 1,
                         onTabSelected: (index) {
                           if (index == 2) {
                             _handleMessageTap();
@@ -320,7 +448,9 @@ class _HomeScreenState extends State<HomeScreen> {
                           }
                         },
                         onCameraTap: () {
-                          // Camera logic comes later
+                          if (_selectedTabIndex == 1) {
+                            _openAddOrEditSheet();
+                          }
                         },
                       ),
                     ),

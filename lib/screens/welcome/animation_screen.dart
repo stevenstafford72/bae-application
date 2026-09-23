@@ -10,19 +10,21 @@ class AnimationScreen extends StatefulWidget {
 }
 
 class _AnimationScreenState extends State<AnimationScreen> {
+  bool _hasNavigated = false;
 
-  @override
-void initState() {
-  super.initState();
-  Future.delayed(const Duration(seconds: 3), () {
-    if (mounted) {
-      Navigator.pushReplacement(
-        context,
-        MaterialPageRoute(builder: (context) => const WelcomeScreen()),
-      );
-    }
-  });
-}
+  void _onLottieReady(DotLottieViewController controller) {
+    // Only start the countdown once the native player confirms it's
+    // actually initialized — avoids disposing it mid-init.
+    Future.delayed(const Duration(milliseconds: 3200), () {
+      if (mounted && !_hasNavigated) {
+        _hasNavigated = true;
+        Navigator.pushReplacement(
+          context,
+          MaterialPageRoute(builder: (context) => const WelcomeScreen()),
+        );
+      }
+    });
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -33,11 +35,11 @@ void initState() {
           height: 300,
           child: DotLottieView(
             sourceType: 'url',
-            source: 'https://lottie.host/0fe88504-2dde-43b0-9835-bd90bc98a5ca/9I53leu8OA.json',
+            source:
+                'https://lottie.host/0fe88504-2dde-43b0-9835-bd90bc98a5ca/9I53leu8OA.json',
             autoplay: true,
             loop: false,
-            onViewCreated: (controller) {
-            },
+            onViewCreated: _onLottieReady,
           ),
         ),
       ),
