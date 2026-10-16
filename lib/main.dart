@@ -6,8 +6,8 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
   Supabase.initialize(
-    url: 'https://snilfrxiywkruvrocley.supabase.co', // Replace with your Supabase project URL
-    anonKey: 'sb_publishable_EzJfe-hf_o0G9zk9fUe-1g_MpiXqzrG', // Replace with your Supabase anon key
+    url: 'https://snilfrxiywkruvrocley.supabase.co', 
+    publishableKey: 'sb_publishable_EzJfe-hf_o0G9zk9fUe-1g_MpiXqzrG', 
   );
   runApp(const MyApp());
 }

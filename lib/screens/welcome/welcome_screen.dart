@@ -3,7 +3,6 @@ import 'package:flutter/services.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:steve_flutter_project/screens/auth/login_screen.dart';
 import 'package:steve_flutter_project/screens/auth/signup_screen.dart';
-import 'package:steve_flutter_project/screens/home/newuser_screen.dart';
 
 class WelcomeScreen extends StatelessWidget {
   const WelcomeScreen({super.key});
@@ -55,7 +54,7 @@ class WelcomeScreen extends StatelessWidget {
               const SizedBox(height: 8),
               Text(
                 'Have a question or run into an issue? Reach out and we\'ll get back to you.',
-                style: TextStyle(fontSize: 14, color: maroon.withOpacity(0.7)),
+                style: TextStyle(fontSize: 14, color: maroon),
               ),
               const SizedBox(height: 20),
 

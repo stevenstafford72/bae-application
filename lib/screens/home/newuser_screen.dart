@@ -111,7 +111,7 @@ class _NewUserScreenState extends State<NewUserScreen> {
                       ),
                       IconButton(
                         onPressed: () => Navigator.pop(sheetContext),
-                        icon: Icon(Icons.close, color: maroon.withOpacity(0.7)),
+                        icon: Icon(Icons.close, color: maroon.withValues(alpha: 0.7)),
                         padding: EdgeInsets.zero,
                         constraints: const BoxConstraints(),
                       ),
@@ -120,11 +120,11 @@ class _NewUserScreenState extends State<NewUserScreen> {
                   const SizedBox(height: 8),
                   Text(
                     'Share your code with your partner, or enter theirs below to connect.',
-                    style: TextStyle(fontSize: 14, color: maroon.withOpacity(0.7)),
+                    style: TextStyle(fontSize: 14, color: maroon.withValues(alpha: 0.7)),
                   ),
                   const SizedBox(height: 20),
 
-                  Text('Your code', style: TextStyle(color: maroon.withOpacity(0.7), fontSize: 13)),
+                  Text('Your code', style: TextStyle(color: maroon.withValues(alpha: 0.7), fontSize: 13)),
                   const SizedBox(height: 6),
                   Container(
                     width: double.infinity,
@@ -151,14 +151,16 @@ class _NewUserScreenState extends State<NewUserScreen> {
                       Expanded(
                         child: OutlinedButton.icon(
                           onPressed: () {
-                            Share.share(
-                              'Join me on Bae! Use my pairing code $myCode to connect. Download: [app link here]',
+                            SharePlus.instance.share(
+                              ShareParams(
+                                text: 'Join me on Bae! Use my pairing code $myCode to connect. Download: [app link here]',
+                              ),
                             );
                           },
                           icon: Icon(Icons.share, color: maroon, size: 18),
                           label: Text('Share', style: TextStyle(color: maroon)),
                           style: OutlinedButton.styleFrom(
-                            side: BorderSide(color: maroon.withOpacity(0.3)),
+                            side: BorderSide(color: maroon.withValues(alpha: 0.3)),
                             shape: RoundedRectangleBorder(
                               borderRadius: BorderRadius.circular(16),
                             ),
@@ -180,7 +182,7 @@ class _NewUserScreenState extends State<NewUserScreen> {
                           icon: Icon(Icons.copy, color: maroon, size: 18),
                           label: Text('Copy', style: TextStyle(color: maroon)),
                           style: OutlinedButton.styleFrom(
-                            side: BorderSide(color: maroon.withOpacity(0.3)),
+                            side: BorderSide(color: maroon.withValues(alpha: 0.3)),
                             shape: RoundedRectangleBorder(
                               borderRadius: BorderRadius.circular(16),
                             ),
@@ -192,10 +194,10 @@ class _NewUserScreenState extends State<NewUserScreen> {
                   ),
 
                   const SizedBox(height: 24),
-                  Divider(color: maroon.withOpacity(0.2)),
+                  Divider(color: maroon.withValues(alpha: 0.2)),
                   const SizedBox(height: 16),
 
-                  Text('Have a code?', style: TextStyle(color: maroon.withOpacity(0.7), fontSize: 13)),
+                  Text('Have a code?', style: TextStyle(color: maroon.withValues(alpha: 0.7), fontSize: 13)),
                   const SizedBox(height: 8),
                   TextField(
                     controller: codeController,
@@ -206,7 +208,7 @@ class _NewUserScreenState extends State<NewUserScreen> {
                       fillColor: Colors.white,
                       border: OutlineInputBorder(
                         borderRadius: BorderRadius.circular(16),
-                        borderSide: BorderSide(color: maroon.withOpacity(0.3)),
+                        borderSide: BorderSide(color: maroon.withValues(alpha: 0.3)),
                       ),
                     ),
                   ),
@@ -321,7 +323,7 @@ class _NewUserScreenState extends State<NewUserScreen> {
               Text(
                 'Pair with your partner to start sharing your moments together.',
                 textAlign: TextAlign.center,
-                style: TextStyle(fontSize: 15, color: maroon.withOpacity(0.7)),
+                style: TextStyle(fontSize: 15, color: maroon.withValues(alpha: 0.7)),
               ),
 
               const Spacer(),

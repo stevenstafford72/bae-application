@@ -111,9 +111,9 @@ class _SignupScreenState extends State<SignupScreen> {
                       width: 44,
                       height: 44,
                       decoration: BoxDecoration(
-                        color: Colors.white.withOpacity(0.3),
+                        color: Colors.white),
                         shape: BoxShape.circle,
-                        border: Border.all(color: Colors.white.withOpacity(0.5)),
+                        border: Border.all(color: Colors.white),
                       ),
                       child: IconButton(
                         icon: const Icon(Icons.arrow_back, color: maroon),

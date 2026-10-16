@@ -99,7 +99,7 @@ class _LoginScreenState extends State<LoginScreen> {
                   const SizedBox(height: 8),
                   Text(
                     'Enter your email and we\'ll send you a reset link.',
-                    style: TextStyle(fontSize: 14, color: maroon.withOpacity(0.7)),
+                    style: TextStyle(fontSize: 14, color: maroon),
                   ),
                   const SizedBox(height: 20),
                   TextField(
@@ -213,9 +213,9 @@ class _LoginScreenState extends State<LoginScreen> {
                       width: 44,
                       height: 44,
                       decoration: BoxDecoration(
-                        color: Colors.white.withOpacity(0.3),
+                        color: Colors.white,
                         shape: BoxShape.circle,
-                        border: Border.all(color: Colors.white.withOpacity(0.5)),
+                        border: Border.all(color: Colors.white),
                       ),
                       child: IconButton(
                         icon: const Icon(Icons.arrow_back, color: maroon),
@@ -234,7 +234,7 @@ class _LoginScreenState extends State<LoginScreen> {
                 const SizedBox(height: 8),
                 Text(
                   'Log in to continue',
-                  style: TextStyle(fontSize: 14, color: maroon.withOpacity(0.7)),
+                  style: TextStyle(fontSize: 14, color: maroon),
                 ),
                 const SizedBox(height: 32),
 
@@ -274,7 +274,7 @@ class _LoginScreenState extends State<LoginScreen> {
                     onPressed: _showForgotPasswordSheet,
                     child: Text(
                       'Forgot password?',
-                      style: TextStyle(color: maroon.withOpacity(0.8)),
+                      style: TextStyle(color: maroon),
                     ),
                   ),
                 ),
